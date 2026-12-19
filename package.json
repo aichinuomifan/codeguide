@@ -1,0 +1,208 @@
+{
+  "name": "codeguide",
+  "displayName": "CodeGuide",
+  "description": "在 VS Code 中播放由 *.walk.yaml 驱动的交互式代码导览。",
+  "version": "0.1.0",
+  "publisher": "codeguide-local",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aichinuomifan/codeguide.git"
+  },
+  "homepage": "https://github.com/aichinuomifan/codeguide#readme",
+  "bugs": {
+    "url": "https://github.com/aichinuomifan/codeguide/issues"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Education",
+    "Other"
+  ],
+  "keywords": [
+    "code reading",
+    "walkthrough",
+    "code tour",
+    "onboarding"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onView:codeguide.tours",
+    "onCommand:codeguide.openTour",
+    "onCommand:codeguide.continueLast",
+    "onCommand:codeguide.next",
+    "onCommand:codeguide.previous",
+    "onCommand:codeguide.relocate",
+    "onCommand:codeguide.reanchorSelection",
+    "onCommand:codeguide.stop",
+    "workspaceContains:**/*.walk.yaml",
+    "workspaceContains:**/*.walk.yml"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "codeguide.openTour",
+        "title": "打开导览",
+        "category": "CodeGuide",
+        "icon": "$(book)"
+      },
+      {
+        "command": "codeguide.continueLast",
+        "title": "继续上次导览",
+        "category": "CodeGuide",
+        "icon": "$(debug-continue)"
+      },
+      {
+        "command": "codeguide.next",
+        "title": "下一步",
+        "category": "CodeGuide",
+        "icon": "$(arrow-right)"
+      },
+      {
+        "command": "codeguide.previous",
+        "title": "上一步",
+        "category": "CodeGuide",
+        "icon": "$(arrow-left)"
+      },
+      {
+        "command": "codeguide.relocate",
+        "title": "重新定位当前步骤",
+        "category": "CodeGuide",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "codeguide.reanchorSelection",
+        "title": "用当前选区重新定位",
+        "category": "CodeGuide",
+        "icon": "$(target)"
+      },
+      {
+        "command": "codeguide.stop",
+        "title": "停止导览",
+        "category": "CodeGuide",
+        "icon": "$(debug-stop)"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "codeguide",
+          "title": "CodeGuide",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "codeguide": [
+        {
+          "id": "codeguide.tours",
+          "name": "代码导览",
+          "contextualTitle": "CodeGuide"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "codeguide.tours",
+        "when": "!codeguide.hasTours",
+        "contents": "尚未发现导览文件。\n在工作区添加 `*.walk.yaml` 或 `*.walk.yml`，CodeGuide 会自动发现它。\n[打开导览](command:codeguide.openTour)"
+      }
+    ],
+    "yamlValidation": [
+      {
+        "fileMatch": "*.walk.yaml",
+        "url": "./schemas/walk.schema.json"
+      },
+      {
+        "fileMatch": "*.walk.yml",
+        "url": "./schemas/walk.schema.json"
+      }
+    ],
+    "colors": [
+      {
+        "id": "codeguide.primary.background",
+        "description": "CodeGuide 重点范围的背景色",
+        "defaults": {
+          "dark": "#4e97ff24",
+          "light": "#1976d21c",
+          "highContrast": "#3794ff55",
+          "highContrastLight": "#005fb84a"
+        }
+      },
+      {
+        "id": "codeguide.primary.border",
+        "description": "CodeGuide 重点范围的强调线颜色",
+        "defaults": {
+          "dark": "#66a9ff",
+          "light": "#1769d2",
+          "highContrast": "#6cb6ff",
+          "highContrastLight": "#005fb8"
+        }
+      },
+      {
+        "id": "codeguide.secondary.background",
+        "description": "CodeGuide 关联范围的背景色",
+        "defaults": {
+          "dark": "#36c4b21f",
+          "light": "#00897b1a",
+          "highContrast": "#2ec4b655",
+          "highContrastLight": "#00695c4a"
+        }
+      },
+      {
+        "id": "codeguide.secondary.border",
+        "description": "CodeGuide 关联范围的强调线颜色",
+        "defaults": {
+          "dark": "#55d6c2",
+          "light": "#00796b",
+          "highContrast": "#62e3d1",
+          "highContrastLight": "#00695c"
+        }
+      },
+      {
+        "id": "codeguide.warning.background",
+        "description": "CodeGuide 易忽略细节的背景色",
+        "defaults": {
+          "dark": "#f0a94020",
+          "light": "#b4530920",
+          "highContrast": "#e9a23b55",
+          "highContrastLight": "#8a4b004a"
+        }
+      },
+      {
+        "id": "codeguide.warning.border",
+        "description": "CodeGuide 易忽略细节的强调线颜色",
+        "defaults": {
+          "dark": "#f2b65c",
+          "light": "#a34f00",
+          "highContrast": "#ffc66d",
+          "highContrastLight": "#8a4b00"
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --dir test",
+    "check": "npm run typecheck && npm run test && npm run build",
+    "package": "npm run check && vsce package --no-dependencies --out outputs/codeguide-0.1.0.vsix"
+  },
+  "dependencies": {
+    "markdown-it": "^14.1.0",
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "^14.1.2",
+    "@types/node": "^22.15.0",
+    "@types/vscode": "^1.95.0",
+    "@vscode/vsce": "^3.3.2",
+    "esbuild": "^0.25.5",
+    "esbuild-wasm": "^0.25.12",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.4",
+    "zod": "^3.25.76"
+  }
+}

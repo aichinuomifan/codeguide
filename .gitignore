@@ -1,0 +1,7 @@
+node_modules/
+dist/
+coverage/
+*.vsix
+!outputs/codeguide-0.1.0.vsix
+.DS_Store
+work/

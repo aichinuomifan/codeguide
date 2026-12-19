@@ -1,0 +1,4 @@
+interface:
+  display_name: "CodeGuide Walk Author"
+  short_description: "Author verified CodeGuide v0.1.0 project tours"
+  default_prompt: "Use $codeguide-walk-author to create a validated CodeGuide walkthrough for this repository."

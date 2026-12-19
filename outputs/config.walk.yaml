@@ -1,0 +1,377 @@
+# CodeGuide tour format · schemaVersion 1
+#
+# 作者主要维护 steps 下的标题、位置、正文和可选的教学辅助块。
+# 正式录制时，插件会增加上下文指纹等内部字段来抵抗代码位置漂移；
+# 这些字段由工具写入和读取，不需要手写。
+
+schemaVersion: 1
+id: config-loading
+title: 配置是怎样生效的
+subtitle: 从入口、合并、校验到消费与测试
+estimatedMinutes: 4
+
+scope:
+  kind: project
+
+steps:
+  - id: entry
+    group: 入口 · 先建立地图
+    outlineTitle: 配置从哪里进入系统？
+    title: 先找到配置进入系统的位置
+    category: 入口 · 调用链
+    goal: 找到 loadConfig 的调用点，理解结果如何流向 startServer
+
+    locations:
+      - id: load
+        role: primary
+        label: 配置从这里进入系统
+        at:
+          file: src/cli.ts
+          symbol: main
+          text: |-
+            const config = await loadConfig(argv);
+        note: >-
+          命令行参数 `argv` 被交给 `loadConfig`。它返回之后，`config` 才会传给下游的
+          `startServer`。
+
+      - id: serve
+        role: secondary
+        label: 同一份配置流向服务
+        at:
+          file: src/cli.ts
+          symbol: main
+          text: |-
+            await startServer(config);
+        note: >-
+          `startServer` 接收的就是上一步加载的结果。沿着这个参数往下读，就能看到配置
+          最终被谁消费。
+
+      - id: failure
+        role: warning
+        label: 失败时在这里收口
+        at:
+          file: src/cli.ts
+          symbol: main
+          text: |-
+            return handleConfigError(error);
+        note: >-
+          任何加载或校验错误都会进入 `catch`，由统一入口结束启动流程，不会带着半成品
+          配置继续运行。
+
+    visual:
+      type: facts
+      items:
+        - label: 输入
+          value: "argv: string[]"
+          tone: blue
+        - label: 转换
+          value: loadConfig()
+          tone: neutral
+        - label: 输出
+          value: AppConfig
+          tone: teal
+
+    body: |
+      先别急着钻进实现。入口函数只做了两件关键的事：把命令行参数交给
+      `loadConfig`，再把加载结果交给 `startServer`。
+
+    why:
+      title: 为什么入口传的是 argv？
+      body: >-
+        `loadConfig(argv)` 接收原始字符串数组，而不是已经解析好的对象。这说明
+        “要加载哪个配置文件”也是加载器的职责，继续读实现时可以先找 `parseFlags`。
+
+    check:
+      question: >-
+        `startServer` 有可能拿到一份还没准备好的配置吗？
+      answer: >-
+        不会。入口用 `await` 等 `loadConfig` 完成才继续；而配置真正可用之前，还必须
+        经过下一步看到的合并与校验。
+
+  - id: merge
+    group: 加载与校验 · 规则在哪里
+    outlineTitle: 配置的合并顺序
+    title: 先看清配置的合并顺序
+    category: 数据流 · 配置合并
+    goal: 从 merge 的参数顺序读出配置优先级
+
+    locations:
+      - id: merge-sources
+        role: primary
+        label: 三层配置在这里合并
+        at:
+          file: src/config/loader.ts
+          symbol: loadConfig
+          text: |-
+            const merged = merge(
+              defaults,
+              raw,
+              readEnvOverrides(process.env),
+            );
+        note: >-
+          `merge` 从左到右叠加参数：越靠后，优先级越高。环境变量位于最后，所以它会
+          覆盖文件里的同名配置。
+
+      - id: file-source
+        role: secondary
+        label: 文件只是一层可选输入
+        at:
+          file: src/config/loader.ts
+          symbol: loadConfig
+          text: |-
+            if (filePath) {
+              const source = await readFile(filePath, "utf8");
+              raw = parseYaml(source);
+            }
+        note: >-
+          找到配置文件就读取并解析；没找到也不会中断，后面的 `merge` 仍然会用默认值
+          继续。
+
+      - id: empty-raw
+        role: warning
+        label: 为什么先放一个空对象？
+        at:
+          file: src/config/loader.ts
+          symbol: loadConfig
+          text: |-
+            let raw: unknown = {};
+        note: >-
+          `raw` 的初始值是 `{}`。这样没有配置文件时，`merge` 依然能正常工作，
+          `defaults` 不会被跳过。
+
+    visual:
+      type: flow
+      caption: 优先级从左到右升高
+      result: merged
+      items:
+        - label: defaults
+          tone: neutral
+        - label: 文件 raw
+          tone: teal
+        - label: 环境变量
+          tone: blue
+
+    body: |
+      `merge()` 的参数顺序就是优先级。先确认每一层配置从哪里来，再看它们怎样叠在一起：
+      **越靠右，越晚生效。**
+
+    why:
+      title: 为什么不能直接读环境变量？
+      body: >-
+        因为三层来源还要走同一条合并与校验链路。下一行 `AppConfigSchema.parse(merged)`
+        会校验字段、补齐默认值，再把结果变成可信的 `AppConfig`。
+
+    check:
+      question: >-
+        如果把 `defaults` 挪到 `raw` 后面，会发生什么？
+      answer: >-
+        默认值会反过来覆盖文件配置。比如文件里写了 `port: 8080`，最后仍可能被默认的
+        `3000` 盖住——参数顺序本身就是业务规则。
+
+  - id: schema
+    group: 加载与校验 · 规则在哪里
+    outlineTitle: 校验与默认值
+    title: 通过校验，才成为 AppConfig
+    category: 边界 · 契约与校验
+    goal: 理解 schema 如何把未知对象变成下游可信的类型
+
+    locations:
+      - id: config-contract
+        role: primary
+        label: 一份可执行的配置契约
+        at:
+          file: src/config/schema.ts
+          symbol: AppConfigSchema
+          text: |-
+            export const AppConfigSchema = z.object({
+              port: z.number().int().min(1).max(65535).default(3000),
+              host: z.string().min(1).default("0.0.0.0"),
+              database: DatabaseSchema,
+        note: >-
+          这里集中声明字段类型、取值范围和默认值。`parse` 不是简单检查，它还会补齐
+          缺省项并返回一个全新的可信对象。
+
+      - id: database-contract
+        role: secondary
+        label: 嵌套配置也有自己的规则
+        at:
+          file: src/config/schema.ts
+          symbol: DatabaseSchema
+          text: |-
+            export const DatabaseSchema = z.object({
+              url: z.string().url(),
+              poolSize: z.number().int().min(1).max(50).default(10),
+            });
+        note: >-
+          `database` 复用了 `DatabaseSchema`：URL 必须是合法地址，连接池大小被限制在
+          1 到 50。
+
+      - id: features-default
+        role: warning
+        label: 默认值也是业务语义
+        at:
+          file: src/config/schema.ts
+          symbol: AppConfigSchema
+          text: |-
+            features: z.record(z.string(), z.boolean()).default({}),
+        note: >-
+          `features` 缺失时会被补成 `{}`，下游不必判断 `undefined`。默认成什么，
+          要与业务约定一致。
+
+    visual:
+      type: facts
+      items:
+        - label: 类型
+          value: "port: number"
+          tone: blue
+        - label: 范围
+          value: 1 … 65535
+          tone: blue
+        - label: 缺失时
+          value: default(3000)
+          tone: amber
+
+    body: |
+      上一页的 `AppConfigSchema.parse(merged)` 之所以能把 `unknown` 变成 `AppConfig`，
+      靠的就是这里的规则。类型、范围和默认值都写在同一个地方。
+
+    why:
+      title: 校验发生在哪条边界？
+      body: >-
+        在 `loader.ts` 里，`merged` 仍然只是未经信任的 `unknown`。只有经过 `parse`，
+        下游的 `startServer(config: AppConfig)` 才能把每个字段当作一定存在。
+
+    check:
+      question: >-
+        为什么不直接在 `server.ts` 里写 `config.port ?? 3000`？
+      answer: >-
+        因为默认值也是配置规则。集中在 schema 里只补一次、验证一次，所有消费者都会
+        拿到同一个确定的端口，不必各自猜测或重复兜底。
+
+  - id: consume
+    group: 使用与验证 · 规则带来的结果
+    outlineTitle: 下游如何使用配置
+    title: 下游为什么可以放心直接用？
+    category: 消费者 · 服务的启动
+    goal: 观察下游如何直接消费已校验的 AppConfig
+
+    locations:
+      - id: http-config
+        role: primary
+        label: HTTP 服务直接读取字段
+        at:
+          file: src/server.ts
+          symbol: startServer
+          text: |-
+            host: config.host,
+            port: config.port,
+        note: >-
+          `config.host` 和 `config.port` 已经有确定类型，这里不再解析字符串，也不需要
+          补默认值。
+
+      - id: database-config
+        role: secondary
+        label: 数据库配置来自同一份契约
+        at:
+          file: src/server.ts
+          symbol: startServer
+          text: |-
+            config.database.url,
+            config.database.poolSize,
+        note: >-
+          URL 和连接池大小已经在 schema 中验证并补齐默认值，这里只负责消费。
+          `poolSize` 不可能缺失或越界。
+
+    visual:
+      type: facts
+      items:
+        - label: HTTP 服务消费
+          value: host · port
+          tone: blue
+        - label: 数据库连接消费
+          value: url · poolSize
+          tone: teal
+
+    body: |
+      到了下游，重点从“配置怎么来”变成“配置怎么被消费”。看参数类型：这里接收的
+      不是任意对象，而是明确的 `AppConfig`。
+
+    why:
+      title: 类型签名也是阅读入口
+      body: >-
+        `startServer(config: AppConfig)` 告诉你：这里需要的是一份已经通过 schema 的
+        完整配置。顺着字段名，就能反查它来自 `defaults`、文件还是环境变量。
+
+    check:
+      question: >-
+        如果每个消费者都自己写 `config.port ?? 3000`，会有什么问题？
+      answer: >-
+        默认值会散落在多个地方，任何一处调整都可能不一致；非法值也可能继续流动。
+        把规则放在进入系统的边界，所有消费者才能共享同一个确定结果。
+
+  - id: tests
+    group: 使用与验证 · 规则带来的结果
+    outlineTitle: 用测试验证规则
+    title: 用两个测试，把规则钉住
+    category: 验证 · 把规则钉住
+    goal: 把实现中的优先级与默认值规则对应到测试用例
+
+    locations:
+      - id: override-test
+        role: primary
+        label: 用例一：环境变量覆盖文件
+        at:
+          file: tests/config.test.ts
+          symbol: loadConfig
+          text: |-
+            it("lets environment variables override file values", async () => {
+              process.env.PORT = "8080";
+              const config = await loadConfig(["--config", fixture("port.yml")]);
+              expect(config.port).toBe(8080);
+            });
+        note: >-
+          文件里给了端口，但环境变量设置了 `PORT=8080`。最终断言 `8080`，直接证明了
+          `readEnvOverrides` 位于更高优先级。
+
+      - id: fallback-test
+        role: secondary
+        label: 用例二：缺失时回落到默认值
+        at:
+          file: tests/config.test.ts
+          symbol: loadConfig
+          text: |-
+            it("falls back to the schema default", async () => {
+              delete process.env.PORT;
+              const config = await loadConfig(["--config", fixture("minimal.yml")]);
+              expect(config.port).toBe(3000);
+            });
+        note: >-
+          删除环境变量，只保留最小配置文件。断言 `3000`，证明 schema 里的
+          `.default(3000)` 真的在加载链路中生效。
+
+    visual:
+      type: facts
+      items:
+        - label: 环境变量存在
+          value: PORT=8080 → 8080
+          tone: blue
+        - label: 环境变量缺失
+          value: fallback → 3000
+          tone: teal
+
+    body: |
+      读完实现，再看测试。这两个用例刚好对应刚才的两条规则：环境变量覆盖文件，以及
+      缺少配置时回落到 schema 默认值。
+
+    why:
+      title: 为什么测试名值得读？
+      body: >-
+        测试名直接写清了业务规则：`override` 对应优先级，`falls back` 对应默认值。
+        以后有人调整 `merge` 顺序，这两条断言会立刻告诉你规则被改坏了。
+
+    check:
+      question: >-
+        如果只能再加一个测试，你会补哪个场景？
+      answer: >-
+        可以补“文件里写了非法端口，例如 `port: 70000`”。它验证的不只是合并结果，
+        而是 `AppConfigSchema` 的范围校验是否真的在加载时生效。

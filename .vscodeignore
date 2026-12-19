@@ -1,0 +1,15 @@
+.vscode/**
+.gitignore
+src/**
+test/**
+examples/**
+work/**
+outputs/**
+node_modules/**
+coverage/**
+dist/**/*.map
+tsconfig.json
+vitest.config.ts
+esbuild.mjs
+package-lock.json
+**/.DS_Store

@@ -1,0 +1,16 @@
+{
+  "name": "codeguide-config-pipeline-example",
+  "private": true,
+  "version": "1.0.0",
+  "description": "CodeGuide 演示工作区：配置从入口到生效的五步导览",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "yaml": "^2.8.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "vitest": "^3.1.4"
+  }
+}

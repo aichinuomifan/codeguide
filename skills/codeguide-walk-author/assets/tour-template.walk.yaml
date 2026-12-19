@@ -1,0 +1,62 @@
+# CodeGuide v0.1.0 starter template.
+# Replace every example value with facts from the target repository, then validate:
+#   node scripts/validate-walk.cjs <this-file> --root <workspace-root>
+
+schemaVersion: 1
+id: example-feature
+title: 一个功能是怎样工作的
+subtitle: 从入口到可验证的结果
+estimatedMinutes: 3
+
+scope:
+  kind: project
+
+steps:
+  - id: entry
+    group: 建立地图 · 先找到入口
+    outlineTitle: 功能从哪里开始？
+    title: 先找到功能进入系统的位置
+    category: 入口 · 调用链
+    goal: 找到入口调用，并理解输入、转换结果和下游消费者
+
+    locations:
+      - id: entry-call
+        role: primary
+        label: 输入在这里交给核心逻辑
+        at:
+          file: src/example.ts
+          symbol: Example.run
+          text: |-
+            const result = transform(input);
+        note: >-
+          `input` 在这里传给 `transform`；它返回的 `result` 随后交给下游。
+
+    visual:
+      type: facts
+      items:
+        - label: 输入
+          value: input
+          tone: blue
+        - label: 转换
+          value: transform()
+          tone: neutral
+        - label: 输出
+          value: result
+          tone: teal
+
+    body: |
+      先从入口确认数据形状：`input` 被交给 `transform`，返回值保存为 `result`。
+      接下来沿着 `result` 找到真正的消费者。
+
+    why:
+      title: 为什么先看入口？
+      body: >-
+        入口给出模块边界和主要数据流。先建立地图，再进入实现细节，更容易判断
+        每段代码在整体中的责任。
+
+    check:
+      question: >-
+        `transform` 返回之前，下游能拿到 `result` 吗？
+      answer: >-
+        不能。调用返回之后才把值赋给 `result`；如果这里是异步调用，还需要确认
+        `await` 是否存在。
