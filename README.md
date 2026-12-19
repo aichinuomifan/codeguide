@@ -257,7 +257,28 @@ steps:
 - `type: flow`：`items` 中每项包含 `label` 和可选 `tone`，从左到右显示优先级链路，可带 `caption` 和 `result`。
 - `tone` 只能是 `neutral`、`blue`、`teal`、`amber`。
 
-`why` 包含 `title` 和 `body`。`check` 包含 `question` 和 `answer`；答案在播放时默认折叠。正文、`why.body`、`check` 和 `note` 使用 Markdown，但原始 HTML、链接和图片被禁用，所有 YAML 文本都作为数据进行转义。
+`why` 包含 `title` 和 `body`。`check` 包含 `question` 和 `answer`；答案在播放时默认折叠。`body`、`why.body`、`check.question` 和 `check.answer` 支持 Markdown 与工作区本地图片；`note` 只用于原生悬浮摘要。原始 HTML 和 Markdown 链接仍然被禁用，所有 YAML 文本和属性都作为数据进行转义。
+
+### 本地图片与 Markdown
+
+讲解正文、原因卡片、检查题问题和答案可以使用 Markdown 图片语法：
+
+```yaml
+body: |
+  先看整体数据流：
+
+  ![配置从 defaults 经文件合并到环境变量覆盖](docs/config-flow.png "配置优先级")
+
+  图片下方继续说明为什么环境变量位于最后。
+```
+
+- 图片路径与 `at.file` 一样，以包含导览文件的工作区目录为基准；推荐使用 `docs/architecture.png`、`assets/flow.svg` 这样的相对路径。
+- 支持 `.png`、`.jpg`、`.jpeg`、`.gif`、`.webp`、`.svg`、`.avif`。
+- 支持明确的替代文本 `alt` 和可选标题 `title`。路径包含空格时使用 `%20`，例如 `docs/system%20flow.png`。
+- 扩展宿主只授权导览中实际引用、位于工作区内且真实存在的本地文件，然后转换为 Webview 资源 URI。路径越界、通过 symlink 逃出工作区、文件缺失、扩展名不支持、远程 URL、`data:` URI 和原始 HTML `<img>` 都不会加载；对应位置会显示“图片不可用”占位和替代文本。
+- 图片会按讲解面板宽度自适应并保持比例，不提供单独设置宽高的第一版语法。
+
+远程图片、`data:` URI 和原始 HTML 属于明确的拒绝项，而不是加载失败后自动回退到远程资源。
 
 ## 定位规则与代码漂移
 
@@ -291,8 +312,8 @@ steps:
 
 ## 安全与主题
 
-- Webview 使用严格 CSP、随机 nonce 和本地资源；不加载远程脚本、样式、字体或图片。
-- Markdown 使用 `markdown-it` 的 `html: false` 并禁用链接和图片规则；标题、文件路径、错误原因、摘要、代码片段和属性值全部做 HTML 转义。
+- Webview 使用严格 CSP、随机 nonce 和本地资源；`img-src` 只允许 Webview 自身的本地资源来源。不加载远程脚本、样式、字体或图片。
+- Markdown 使用 `markdown-it` 的 `html: false` 并禁用链接和原始 HTML。图片只在内置渲染器收到扩展宿主授权的资源映射时输出 `<img>`，并将 `src`、`alt`、`title` 作为属性转义；未授权图片只显示安全的占位节点。
 - 扩展宿主只接受 Webview 发来的固定消息类型，并检查索引/字符串类型。
 - 原生高亮颜色通过 `contributes.colors` 注册，为 Dark、Light、High Contrast、High Contrast Light 提供默认值，也允许主题覆盖。Webview 样式使用 VS Code 主题变量与 `vscode-dark`、`vscode-light`、`vscode-high-contrast` 等主题类。
 
@@ -303,6 +324,7 @@ steps:
 - 讲解面板是代码旁边的原生 WebviewPanel，不会把任意气泡叠在源码字符上；常驻代码旁的信息通过原生装饰和悬浮摘要呈现。
 - 代码改变后只按 `file + symbol + text` 定位，不解析跨文件引用或执行程序；语义重构导致符号和原文同时消失时，需要手动重新锚定。
 - 一个位置必须唯一匹配；需要定位重复片段中的某一处时，应录制包含足够上下文的更大片段。
+- 图片仅支持讲解 Webview 内的工作区本地文件；不支持远程 URL、`data:` 图片、原始 HTML `<img>`、指定宽高或点击放大。
 - 第一版只播放 `.walk.yaml` / `.walk.yml`，不支持其他导览格式的自动转换。
 
 ## 许可证

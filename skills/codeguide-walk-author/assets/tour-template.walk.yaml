@@ -1,6 +1,8 @@
 # CodeGuide v0.1.0 starter template.
 # Replace every example value with facts from the target repository, then validate:
 #   node scripts/validate-walk.cjs <this-file> --root <workspace-root>
+# Optional workspace-local images inside body/why/check use standard Markdown:
+#   ![diagram](docs/diagram.png)
 
 schemaVersion: 1
 id: example-feature

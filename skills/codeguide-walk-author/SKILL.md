@@ -49,7 +49,7 @@ Infer sensible defaults when the request is underspecified: use the most informa
 - `visual` is optional. Use `facts` for a small set of concrete facts (type, range, default, result) and `flow` for ordered priority, data flow, or responsibility. Use only tones `neutral`, `blue`, `teal`, or `amber`. Omit decorative cards that add no information.
 - `why` is for a real design decision, tradeoff, or likely misunderstanding. Keep it grounded in observed code.
 - `check.question` should test the causal rule just taught, not trivia such as the filename. `check.answer` must follow from code already shown or other verified source, including relevant conditions and caveats.
-- `body`, `why`, `check`, and `note` may use inline code, emphasis, and simple Markdown lists. Do not rely on raw HTML, links, or images; CodeGuide disables or escapes them.
+- `body`, `why.body`, `check.question`, and `check.answer` may use inline code, emphasis, simple lists, and workspace-local Markdown images such as `![流程图](docs/flow.png)`. Use images only when a real diagram materially helps; paths are relative to the workspace root and may use `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, or `.avif`. Raw HTML, links, remote URLs, and `data:` images remain unsupported; `note` is for native hover text and should not depend on embedded images.
 - Estimate `estimatedMinutes` from the number and density of steps, not as a promise. Chinese prose may mix naturally with exact English identifiers from source.
 
 ## Validation and failure handling

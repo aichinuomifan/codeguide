@@ -219,10 +219,26 @@ check:
 
 ### 6.4 Markdown
 
-`body`、`why.body`、`check.question`、`check.answer`、`note` 可使用 Markdown 的行内代码、加粗、列表等安全子集。
+`body`、`why.body`、`check.question`、`check.answer`、`note` 可使用 Markdown 的行内代码、加粗、列表等安全子集。讲解 Webview 中的 `body`、`why.body`、`check.question`、`check.answer` 还支持工作区本地图片：
+
+```yaml
+body: |
+  先看整体数据流：
+
+  ![配置从默认值合并到环境变量覆盖](docs/config-flow.png "配置优先级")
+
+  图后继续解释关键边界。
+```
+
+- 图片源使用 Markdown 标准语法 `![替代文本](工作区相对路径 "可选标题")`。
+- 路径以包含导览文件的工作区根目录为基准，可以使用 `.png`、`.jpg`、`.jpeg`、`.gif`、`.webp`、`.svg`、`.avif`。
+- 文件必须真实存在、位于工作区内且扩展名受支持。路径包含空格时写成 `%20`，例如 `docs/system%20flow.png`。
+- 扩展宿主只授权导览实际引用的本地文件，并转换成 Webview 资源 URI。远程 URL、`data:` URI、绝对路径、`..` 逃逸、symlink 逃逸、缺失文件、不支持的类型不会加载，页面显示“图片不可用”占位。
+- 原始 HTML `<img>` 仍被禁用。图片按讲解面板宽度自适应并保持比例，第一版没有宽高或点击放大语法。
+- `note` 是原生悬浮摘要，不经过 Webview 本地图片授权映射；不要依赖在 `note` 中嵌入工作区图片。
 
 - 不支持也不依赖原始 HTML：`<script>`、`<img>`、`<div>` 等会作为不可信内容被禁用或转义。
-- CodeGuide 禁用 Markdown 链接和图片；不要在讲解中依赖 `[文字](url)` 或 `![图](url)`。
+- CodeGuide 禁用 Markdown 链接；不要在讲解中依赖 `[文字](url)`。Markdown 图片只支持上述工作区本地文件，不支持远程图片或 `data:` 图片。
 - 用反引号标记真实源码标识符，例如 `` `loadConfig` ``、`` `raw: unknown = {}` ``。
 - 不要把大段源码复制进正文；正文解释关系、原因和观察顺序。
 
@@ -244,7 +260,8 @@ check:
 | 只选 `return null;` | 多个候选，定位歧义 | 扩大为含上下文的完整语句或代码块 |
 | 符号存在但片段实际在符号外 | 不会回退，位置过期 | 修正符号路径或选择该符号内的真实片段 |
 | 旧符号被改名且片段在文件内重复 | 回退后仍歧义 | 改选全文唯一的更长片段并更新符号 |
-| 在 YAML 正文中依赖链接、图片、HTML | 内容被禁用/转义 | 使用纯 Markdown 和真实源码片段 |
+| 在 YAML 中依赖链接或原始 HTML `<img>` | 内容被禁用/转义 | 使用纯 Markdown；图片改用工作区本地 `![alt](docs/flow.png)` |
+| 使用远程图片、`data:` 图片、越界路径或不支持的扩展名 | 显示“图片不可用”占位，不加载资源 | 将受支持的图片放入工作区，并用相对路径引用 |
 
 ## 8. 离线校验脚本
 

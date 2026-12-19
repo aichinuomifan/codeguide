@@ -12,7 +12,7 @@ function sampleTour(): Tour {
 }
 
 function payload(tour: Tour): GuideTourPayload {
-  return { kind: "tour", tour, stepIndex: 1, completedStepIds: ["entry"], completed: false, unresolved: [] };
+  return { kind: "tour", tour, stepIndex: 1, completedStepIds: ["entry"], completed: false, unresolved: [], images: {} };
 }
 
 describe("webview HTML security", () => {
@@ -20,7 +20,7 @@ describe("webview HTML security", () => {
     expect(escapeHtml(`<img src="x" onerror='alert(1)'> &`)).toBe("&lt;img src=&quot;x&quot; onerror=&#39;alert(1)&#39;&gt; &amp;");
   });
 
-  it("renders Markdown features while disabling raw HTML, links and images", () => {
+  it("renders Markdown features while disabling raw HTML and links", () => {
     const html = renderMarkdown("**重点** 和 `code`\n\n<script>alert(1)</script>\n\n[链接](https://example.com) ![图片](https://example.com/a.png)");
     expect(html).toContain("<strong>重点</strong>");
     expect(html).toContain("<code>code</code>");
@@ -28,6 +28,49 @@ describe("webview HTML security", () => {
     expect(html).not.toContain("<a ");
     expect(html).not.toContain("<img ");
     expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("renders only images authorized through the host-provided resource map", () => {
+    const html = renderMarkdown("![架构图](docs/architecture.png \"系统结构\")\n\n![外部图](https://example.com/a.png)", {
+      "docs/architecture.png": "https://file+.vscode-resource.vscode-cdn.net/workspace/docs/architecture.png"
+    });
+    expect(html).toContain('<img class="cg-markdown-image" src="https://file+.vscode-resource.vscode-cdn.net/workspace/docs/architecture.png" alt="架构图" loading="lazy" decoding="async" title="系统结构">');
+    expect(html).toContain("图片不可用");
+    expect(html).toContain("外部图");
+    expect(html.match(/<img /g)).toHaveLength(1);
+  });
+
+  it("escapes image alt text and title while keeping resolved resource URLs attribute-safe", () => {
+    const html = renderMarkdown(`![a"><img src=x onerror=alert(1)>](docs/a.png 't" onerror=alert(2)')`, {
+      "docs/a.png": "https://file+.vscode-resource.vscode-cdn.net/a.png?x=1&y=2"
+    });
+    expect(html).not.toContain('<img src=x');
+    expect(html).toContain('alt="a&quot;&gt;&lt;img src=x onerror=alert(1)&gt;"');
+    expect(html).toContain('src="https://file+.vscode-resource.vscode-cdn.net/a.png?x=1&amp;y=2"');
+    expect(html).toContain('title="t&quot; onerror=alert(2)"');
+  });
+
+  it("supports workspace images in body, why and check fields", () => {
+    const tour = sampleTour();
+    const step = tour.steps[1];
+    if (!step || !step.why || !step.check) throw new Error("missing sample fields");
+    step.body = "![正文图](docs/body.png)";
+    step.why.body = "![原因图](docs/why.svg)";
+    step.check.question = "![问题图](docs/question.gif)";
+    step.check.answer = "![答案图](docs/answer.webp)";
+    const view = payload(tour);
+    view.images = {
+      "docs/body.png": "webview:/body.png",
+      "docs/why.svg": "webview:/why.svg",
+      "docs/question.gif": "webview:/question.gif",
+      "docs/answer.webp": "webview:/answer.webp"
+    };
+    const html = renderGuideHtml(view, new Set(["config-loading:merge"]), false);
+    expect(html).toContain('src="webview:/body.png"');
+    expect(html).toContain('src="webview:/why.svg"');
+    expect(html).toContain('src="webview:/question.gif"');
+    expect(html).toContain('src="webview:/answer.webp"');
+    expect(html).not.toContain("图片不可用");
   });
 
   it("escapes malicious values from every YAML field in the reading pane", () => {

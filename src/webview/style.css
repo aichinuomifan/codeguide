@@ -318,6 +318,17 @@ button:focus-visible { outline: 2px solid var(--cg-focus); outline-offset: 2px; 
 .md-content ul, .md-content ol { margin: 8px 0 13px; padding-left: 21px; }
 .md-content li { margin: 4px 0; }
 .md-content blockquote { margin: 10px 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--cg-blue-border); color: var(--cg-muted); }
+.cg-markdown-image {
+  display: block; max-width: 100%; height: auto; margin: 12px 0; border-radius: 10px;
+  border: 1px solid var(--cg-border-strong); background: var(--cg-panel);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .16); object-fit: contain;
+}
+.cg-image-unavailable {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin: 4px 0; padding: 5px 8px; border-radius: 7px;
+  color: var(--cg-amber); background: var(--cg-amber-bg); border: 1px dashed var(--cg-amber-border); font-size: 11px; line-height: 1.45;
+}
+.cg-image-unavailable-label { flex: 0 0 auto; font-weight: 700; }
+.cg-image-unavailable-detail { min-width: 0; color: var(--cg-body); overflow-wrap: anywhere; }
 .lead-content { margin-bottom: 15px; }
 
 /* Facts and flow visuals */

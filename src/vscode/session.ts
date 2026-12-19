@@ -319,7 +319,7 @@ export class SessionController implements vscode.Disposable {
       const guideColumn = codeColumn >= vscode.ViewColumn.One && codeColumn < vscode.ViewColumn.Nine
         ? (codeColumn + 1) as vscode.ViewColumn
         : vscode.ViewColumn.Beside;
-      this.guidePanel.ensureBeside(guideColumn);
+      this.guidePanel.ensureBeside(guideColumn, session.entry.baseUri);
     }
     this.markDecorate();
     await this.renderGuide();
@@ -390,7 +390,8 @@ export class SessionController implements vscode.Disposable {
       stepIndex: session.stepIndex,
       completedStepIds: [...session.completedStepIds],
       completed: session.completed,
-      unresolved
+      unresolved,
+      images: {}
     };
     return payload;
   }
@@ -408,7 +409,9 @@ export class SessionController implements vscode.Disposable {
       this.guidePanel.render(payload, session.tour.title);
       return;
     }
-    this.guidePanel.render(this.payloadForSession(session), session.tour.title);
+    const payload = this.payloadForSession(session);
+    if (payload.kind === "tour") payload.images = await this.guidePanel.buildImageResources(session.tour, session.entry.baseUri);
+    this.guidePanel.render(payload, session.tour.title);
   }
 
   private emitChange(): void {

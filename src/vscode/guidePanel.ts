@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import * as vscode from "vscode";
 import type { GuidePayload, HostToWebviewMessage, WebviewToHostMessage } from "../shared/types";
+import type { Tour } from "../shared/types";
+import { createImageResourceMap } from "./imageResources";
 
 export interface GuidePanelHandlers {
   onMessage(message: WebviewToHostMessage): void;
@@ -28,8 +30,10 @@ export class GuidePanel implements vscode.Disposable {
     return this.panel?.viewColumn;
   }
 
-  ensureBeside(viewColumn: vscode.ViewColumn = vscode.ViewColumn.Beside): vscode.WebviewPanel {
+  ensureBeside(viewColumn: vscode.ViewColumn = vscode.ViewColumn.Beside, workspaceRoot?: vscode.Uri): vscode.WebviewPanel {
     if (this.panel) return this.panel;
+    const roots = [vscode.Uri.joinPath(this.extensionUri, "dist")];
+    if (workspaceRoot) roots.push(workspaceRoot);
     const panel = vscode.window.createWebviewPanel(
       "codeguide.guide",
       "CodeGuide",
@@ -38,7 +42,7 @@ export class GuidePanel implements vscode.Disposable {
         enableScripts: true,
         enableForms: false,
         retainContextWhenHidden: false,
-        localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, "dist")]
+        localResourceRoots: roots
       }
     );
     this.panel = panel;
@@ -63,6 +67,11 @@ export class GuidePanel implements vscode.Disposable {
       if (!expected) this.handlers.onDisposed();
     });
     return panel;
+  }
+
+  async buildImageResources(tour: Tour, workspaceRoot: vscode.Uri): Promise<Record<string, string>> {
+    if (!this.panel) return {};
+    return createImageResourceMap(tour, workspaceRoot, this.panel.webview);
   }
 
   render(payload: GuidePayload, title?: string): void {
@@ -109,7 +118,7 @@ export class GuidePanel implements vscode.Disposable {
     const safeCss = css.replace(/<\/style/gi, "<\\/style");
     const csp = [
       "default-src 'none'",
-      "img-src 'none'",
+      `img-src ${webview.cspSource}`,
       "font-src 'none'",
       "connect-src 'none'",
       "media-src 'none'",

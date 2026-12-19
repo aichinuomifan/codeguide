@@ -102,6 +102,7 @@ export interface GuideTourPayload {
   completedStepIds: string[];
   completed: boolean;
   unresolved: UnresolvedLocationView[];
+  images: Record<string, string>;
 }
 
 export interface GuideErrorPayload {

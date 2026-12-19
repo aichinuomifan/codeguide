@@ -16,9 +16,27 @@ const markdown = new MarkdownIt({
   linkify: false,
   typographer: false
 });
-// Images and links are not needed for in-editor explanations. Disabling them removes
-// navigation and remote-loading surfaces entirely.
-markdown.disable(["image", "link", "autolink", "linkify", "html_inline", "html_block"]);
+// Links and raw HTML remain disabled. Images are rendered only when the extension host
+// has authorized the local workspace file and supplied a Webview resource URI.
+markdown.disable(["link", "autolink", "linkify", "html_inline", "html_block"]);
+
+interface MarkdownEnvironment {
+  images?: Record<string, string>;
+}
+
+markdown.renderer.rules.image = (tokens, index, _options, environment) => {
+  const token = tokens[index];
+  if (!token) return "";
+  const source = token.attrGet("src") ?? "";
+  const alt = token.content || source;
+  const resources = (environment as MarkdownEnvironment | undefined)?.images ?? {};
+  const resolved = resources[source];
+  if (!resolved) {
+    return `<span class="cg-image-unavailable" role="img" aria-label="图片不可用：${escapeHtml(alt)}"><span class="cg-image-unavailable-label">图片不可用</span><span class="cg-image-unavailable-detail">${escapeHtml(alt)}</span></span>`;
+  }
+  const title = token.attrGet("title");
+  return `<img class="cg-markdown-image" src="${escapeHtml(resolved)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"${title ? ` title="${escapeHtml(title)}"` : ""}>`;
+};
 
 export function escapeHtml(value: string): string {
   return value
@@ -29,12 +47,12 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export function renderMarkdown(source: string): string {
-  return markdown.render(source);
+export function renderMarkdown(source: string, images: Record<string, string> = {}): string {
+  return markdown.render(source, { images });
 }
 
-export function renderInlineMarkdown(source: string): string {
-  return markdown.renderInline(source);
+export function renderInlineMarkdown(source: string, images: Record<string, string> = {}): string {
+  return markdown.renderInline(source, { images });
 }
 
 const ICON_ATTRS = 'class="cg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
@@ -90,22 +108,22 @@ function renderVisual(visual: TourVisual): string {
   </div>`;
 }
 
-function renderWhy(why: TourWhyBlock): string {
+function renderWhy(why: TourWhyBlock, images: Record<string, string>): string {
   return `<section class="why-card" aria-label="为什么">
     <div class="why-head"><span class="why-icon">?</span><span>${escapeHtml(why.title)}</span></div>
-    <div class="md-content why-copy">${renderMarkdown(why.body)}</div>
+    <div class="md-content why-copy">${renderMarkdown(why.body, images)}</div>
   </section>`;
 }
 
-function renderCheck(check: TourCheckBlock, key: string, expanded: Set<string>): string {
+function renderCheck(check: TourCheckBlock, key: string, expanded: Set<string>, images: Record<string, string>): string {
   const open = expanded.has(key);
   return `<section class="check-card ${open ? "open" : ""}" aria-label="检查理解">
     <div class="check-head"><span class="check-spark">✦</span><span>停一下，想一想</span><span class="check-tag">检查理解</span></div>
-    <div class="check-question">${renderInlineMarkdown(check.question)}</div>
+    <div class="check-question">${renderInlineMarkdown(check.question, images)}</div>
     <button class="reveal-btn ${open ? "open" : ""}" type="button" data-action="toggle-check" aria-expanded="${open}">
       <span class="reveal-label">${open ? "收起答案" : "显示答案"}</span>${ICONS.chevronDown}
     </button>
-    <div class="answer md-content ${open ? "visible" : ""}" aria-hidden="${!open}">${renderMarkdown(check.answer)}</div>
+    <div class="answer md-content ${open ? "visible" : ""}" aria-hidden="${!open}">${renderMarkdown(check.answer, images)}</div>
   </section>`;
 }
 
@@ -177,7 +195,8 @@ export function renderGuideHtml(payload: GuideTourPayload, expandedChecks: Set<s
     const done = completed || (payload.completedStepIds.includes(item.id) && !current);
     return `<button class="footer-dot ${done ? "done" : ""} ${current ? "current" : ""}" type="button" data-action="go-step" data-step-index="${index}" aria-label="第 ${index + 1} 步：${escapeHtml(item.outlineTitle)}" title="${escapeHtml(item.outlineTitle)}"></button>`;
   }).join("");
-  const body = renderMarkdown(step.body);
+  const images = payload.images;
+  const body = renderMarkdown(step.body, images);
   return `<div class="cg-root" data-step-id="${escapeHtml(step.id)}" data-tour-id="${escapeHtml(tour.id)}">
     <header class="guide-top">
       ${renderBrand(completed ? "已完成" : "导览中")}
@@ -197,8 +216,8 @@ export function renderGuideHtml(payload: GuideTourPayload, expandedChecks: Set<s
       ${renderLocationChip(step)}
       ${body.trim().length > 0 ? `<div class="md-content lead-content">${body}</div>` : ""}
       ${step.visual ? renderVisual(step.visual) : ""}
-      ${step.why ? renderWhy(step.why) : ""}
-      ${step.check ? renderCheck(step.check, checkKey, expandedChecks) : ""}
+      ${step.why ? renderWhy(step.why, images) : ""}
+      ${step.check ? renderCheck(step.check, checkKey, expandedChecks, images) : ""}
       ${completed ? `<div class="completion-card" role="status"><span class="completion-check">${ICONS.check}</span><div><strong>导览完成</strong><p>你已经走完《${escapeHtml(tour.title)}》的全部 ${total} 步。可以点击大纲回看任意一步，或停止导览。</p></div></div>` : ""}
     </main>
     <footer class="guide-footer">
