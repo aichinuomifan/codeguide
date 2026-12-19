@@ -4,6 +4,12 @@ CodeGuide 是一个在 VS Code 里播放交互式代码导览的扩展。它读�
 
 第一版专注于**读取和播放导览**。录制器、GitHub MR 模式、AI 生成和评论线程不在当前版本范围内。
 
+## 效果演示
+
+![CodeGuide HTML 原型交互演示](media/demo.gif)
+
+上面的循环 GIF 由 `outputs/codeguide-mockup.html` 的实际交互画面录制：从第 2 步的蓝、青绿、琥珀三类高亮开始，依次演示悬浮摘要、悬浮大纲、跳转到校验步骤、展开理解检查题，以及继续切换到下游消费者步骤。
+
 ## 安装 VSIX
 
 仓库中已经构建好可安装包：
@@ -45,6 +51,73 @@ examples/config-pipeline/
 ```
 
 在 VS Code 中打开 `examples/config-pipeline` 这个文件夹，点击 Activity Bar 的 CodeGuide 图标，再点击“配置是怎样生效的”即可开始。第 2 步“先看清配置的合并顺序”会同时展示蓝、青绿、琥珀三类原生高亮、右侧讲解、优先级链路和检查题。
+
+## 使用 Skill 生成导览文件
+
+仓库内置可复用的 Codex Skill `codeguide-walk-author`，源码位于 `skills/codeguide-walk-author/`。它分析真实源码、设计教学顺序并生成可以被 CodeGuide 直接播放的 `*.walk.yaml`，不会修改被讲解项目的业务源码。
+
+### 安装或更新 Skill
+
+从仓库安装到用户级 Skill 目录：
+
+```bash
+mkdir -p ~/.codex/skills
+cp -R skills/codeguide-walk-author ~/.codex/skills/
+```
+
+也可以解压 Release 中的 `codeguide-walk-author.zip` 到 `~/.codex/skills/`。安装后，在 Codex 中通过 `$codeguide-walk-author` 调用。
+
+### 生成一个新的导览
+
+在目标仓库中打开 Codex，说明要讲解的模块、调用链、目标读者和期望输出位置。例如：
+
+```text
+使用 $codeguide-walk-author 分析 src/config 下的配置加载链路，
+为第一次接触项目的新人生成一份 5 步左右的 CodeGuide 导览，
+输出到 docs/config-loading.walk.yaml。要求解释默认值、优先级、校验边界和测试。
+```
+
+也可以只描述学习目标：
+
+```text
+使用 $codeguide-walk-author 为这个仓库的请求处理主链路生成代码阅读路线，
+重点讲清入口、状态变化、错误处理和最终输出，写入项目根目录的 request-flow.walk.yaml。
+```
+
+Skill 会按以下过程工作：
+
+1. 确认工作区根目录、讲解范围和输出文件，未指定时选择最有价值的入口和合理默认值。
+2. 阅读真实定义、调用点、类型、配置和相关测试，只引用实际存在的文件、符号与行为。
+3. 设计“建立地图 → 跟随数据或控制流 → 理解关键决策 → 观察结果 → 用测试或调用点验证”的教学顺序。
+4. 为每个重点选择 `file + symbol + text` 锚点，填写 `label`、`note`、正文、图示、原因卡片和理解检查题。
+5. 运行离线校验器，修正缺失文件、错误符号、文本不匹配或歧义后交付导览文件。
+
+### 更新已有导览
+
+代码重构后，可以让 Skill 更新现有导览而不是重新编写：
+
+```text
+使用 $codeguide-walk-author 检查 docs/config-loading.walk.yaml。
+loadConfig 已经拆分，请根据当前真实源码更新失效锚点和讲解，保留仍然正确的步骤与格式。
+```
+
+### 离线校验生成的导览
+
+Skill 自带无需联网、无需安装依赖的 Node.js 18+ 校验器。在目标工作区根目录执行：
+
+```bash
+node ~/.codex/skills/codeguide-walk-author/scripts/validate-walk.cjs path/to/tour.walk.yaml --root .
+```
+
+在本仓库直接使用时：
+
+```bash
+node skills/codeguide-walk-author/scripts/validate-walk.cjs examples/config-pipeline/config.walk.yaml --root examples/config-pipeline
+```
+
+校验器会检查 v0.1.0 严格字段、枚举和重复 ID，检查工作区内文件引用与路径逃逸，按 CodeGuide 的空白归一化规则检查 `at.text` 在整份文件中唯一，并在能解析 TypeScript 包时核对片段是否位于目标符号范围。其他语言可通过 `--symbols` 提供符号范围；无法离线确认的符号会报告警告，需要在编辑器或实际 CodeGuide 播放中确认。
+
+Skill 的完整指令见 `skills/codeguide-walk-author/SKILL.md`，字段与定位规则参考见 `skills/codeguide-walk-author/references/walk-format.md`，最小模板见 `skills/codeguide-walk-author/assets/tour-template.walk.yaml`。
 
 ## F5 调试
 
